@@ -23,6 +23,9 @@ const AUTO_DELAY_MS = 1200;     // rythme des coups joués automatiquement
 const SNAPSHOT_EVERY_MS = 1000;      // sauvegarde au plus tard 1 s après un coup
 const TIMER_CHOICES = [0, 30, 60, 90, 120, 180, 300];
 const CHAT_KEEP = 60;
+const TRADE_MS = 90000;         // proposition d'échange sans réponse : retirée après 1 min 30
+const LOBBY_GHOST_MS = 120000;  // salon d'attente : une place déconnectée 2 min est retirée
+const RESTORE_HOLD_MS = 12000;  // après une restauration : on attend un peu le retour de tous
 
 const PAWN_EMOJIS = ['🎩','🚂','🐕','🚗','⛵','👢','🎸','🍕','🐉','🦊','🤖','🌸'];
 function clampName(n, fallback) { const s = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); return s || fallback; }
@@ -60,6 +63,7 @@ class Room {
     this.chat = [];
     this.emptySince = null;
     this.restoredAt = null;
+    this.tradeDeadline = null;        // fin de validité de la proposition d'échange en cours
     this.createdAt = Date.now();
   }
 
@@ -82,10 +86,21 @@ class Room {
 
   attach(seat, ws) {
     const s = this.seats[seat];
-    if (s.ws && s.ws !== ws) { try { this.hooks.send(s.ws, { type: 'replaced' }); s.ws.close(4000, 'replaced'); } catch (e) { /* déjà fermé */ } }
+    if (s.ws && s.ws !== ws) {
+      const old = s.ws;
+      old.room = null; old.seat = null;   // l'ancienne connexion ne peut plus agir pour cette place
+      try { this.hooks.send(old, { type: 'replaced' }); old.close(4000, 'replaced'); } catch (e) { /* déjà fermé */ }
+    }
     s.ws = ws; s.connected = true; s.needsDecision = false; s.disconnectedAt = null;
+    // Le joueur est revenu : les décisions prises par l'hôte pendant son absence
+    // s'arrêtent là. Sinon le serveur continuerait de jouer à sa place (auto),
+    // l'hôte ne serait plus prévenu de sa prochaine déconnexion (waitForever),
+    // et sa place resterait reprenable par n'importe qui (claimable).
+    const wasAuto = s.auto;
+    s.auto = false; s.waitForever = false; s.claimable = false;
     ws.room = this; ws.seat = seat;
     this.emptySince = null;
+    if (wasAuto && this.phase === 'playing') this.broadcastSystemChat(`${s.name} est de retour : ses tours ne sont plus joués automatiquement.`);
   }
   detach(ws) {
     const s = this.seats[ws.seat];
@@ -187,10 +202,22 @@ class Room {
   act(seat, action, opts) {
     if (this.phase !== 'playing' || !this.state) return 'Aucune partie en cours.';
     if (this.paused && !(opts && opts.evenIfPaused)) return 'La partie est en pause.';
+    if (seat !== 'system' && this.restoreHold(Date.now())) return 'Partie restaurée : on attend quelques secondes le retour des autres joueurs.';
+    const tradeBefore = JSON.stringify(this.state.trade);
     const r = E.apply(this.state, seat, action);
     if (!r.ok) return r.error;
     this.state = r.state;
-    if (seat !== 'system' && !(opts && opts.auto)) { const s = this.seats[seat]; if (s) s.timeouts = 0; }
+    if (JSON.stringify(this.state.trade) !== tradeBefore) this.tradeDeadline = this.state.trade ? Date.now() + TRADE_MS : null;
+    // Une action faite par le joueur lui-même : il est là. S'il était « absent »
+    // (minuteur expiré deux fois, ou « Je m'absente »), il ne l'est plus : sinon
+    // le serveur jouerait en même temps que lui.
+    if (seat !== 'system' && !(opts && opts.auto)) {
+      const s = this.seats[seat];
+      if (s) {
+        s.timeouts = 0;
+        if (s.away) { s.away = false; this.broadcastSystemChat(`${s.name} est de retour !`); }
+      }
+    }
     this.touch();
     this.snapshotDirty = true;
     const msg = { type: 'update', v: this.state.seq, events: r.events, state: this.view(), meta: this.meta(), by: seat, auto: !!(opts && opts.auto) };
@@ -209,13 +236,36 @@ class Room {
     return this.act(seat, a, { auto: true }) === null;
   }
 
+  // Juste après une restauration (le serveur a redémarré), on laisse à tous les
+  // joueurs le temps de revenir AVANT le premier coup : chacun renvoie sa propre
+  // sauvegarde et la plus récente gagne. Sans cette attente, un joueur revenu
+  // le premier avec une sauvegarde plus ancienne pouvait faire perdre des coups.
+  restoreHold(now) {
+    if (!this.restoredAt || !this.state || this.state.seq !== this.restoredSeq) return false;
+    if (now - this.restoredAt >= RESTORE_HOLD_MS) return false;
+    return this.seats.some(s => !s.removed && !s.connected);
+  }
+
+  // Salon d'attente : une place déconnectée depuis LOBBY_GHOST_MS est retirée
+  // (joueur qui a fermé l'onglet puis rejoint : l'hôte n'a plus à faire le ménage).
+  dropLobbyGhosts(now) {
+    let changed = false;
+    for (let i = this.seats.length - 1; i >= 0; i--) {
+      const s = this.seats[i];
+      if (!s.connected && s.disconnectedAt && now - s.disconnectedAt >= LOBBY_GHOST_MS) { this.removeLobbySeat(i); changed = true; }
+    }
+    if (changed && this.seats.length) this.broadcastLobby();
+  }
+
   // Appelée chaque seconde.
   tick(now) {
+    if (this.phase === 'lobby') this.dropLobbyGhosts(now);
     if (this.phase === 'lobby' && this.hostSeat >= 0 && this.seats[this.hostSeat] && !this.seats[this.hostSeat].connected) this.maybeMoveHost(now);
     if (this.phase !== 'playing' || !this.state) return;
     this.maybeMoveHost(now);
     this.maybeSnapshot(now);
     if (this.paused) return;
+    if (this.restoreHold(now)) return;
     const st = this.state;
     const awaited = E.awaiting(st);
     const tradeTo = st.trade ? st.trade.to : null;
@@ -226,6 +276,16 @@ class Room {
       for (const seat of concerned) {
         const s = this.seats[seat];
         if (s && (s.auto || s.away || s.removed) && this.autoPlay(seat)) return;
+      }
+    }
+    // 1 bis. Proposition d'échange restée sans réponse : elle est retirée, pour
+    // ne pas bloquer les échanges des autres (un seul à la fois).
+    if (st.trade && this.tradeDeadline && now >= this.tradeDeadline) {
+      const to = st.trade.to, name = this.seats[to] ? this.seats[to].name : '';
+      this.tradeDeadline = null;
+      if (this.act(to, { type: 'trade_reject' }, { auto: true }) === null) {
+        this.broadcastSystemChat(`⏱️ ${name} n'a pas répondu à temps : la proposition d'échange est retirée.`);
+        return;
       }
     }
     // 2. Enchère : adjugée après AUCTION_MS sans nouvelle offre.
@@ -275,7 +335,12 @@ class Room {
     const s = this.seats[seat];
     s.away = !!away; s.timeouts = 0;
     this.broadcastSystemChat(away ? `${s.name} s'absente : ses tours seront joués prudemment.` : `${s.name} est de retour !`);
-    this.touch();
+    // On ne relance PAS les minuteurs ici (sinon « Je m'absente / Je suis là »
+    // permettrait de faire traîner une enchère ou sa propre décision). Seule
+    // exception : au retour, si son minuteur est déjà écoulé, il en reçoit un neuf.
+    const now = Date.now();
+    this.lastChangeAt = now;
+    if (!away && this.timerSec > 0 && !this.paused && (!this.deadline || this.deadline <= now)) this.deadline = now + this.timerSec * 1000;
     this.broadcastMeta();
   }
 
@@ -294,6 +359,7 @@ class Room {
         this.paused = false;
         this.deadline = this.frozenLeft !== null ? now + this.frozenLeft : (this.timerSec ? now + this.timerSec * 1000 : null);
         if (this.auctionDeadline) this.auctionDeadline = now + AUCTION_MS;
+        if (this.tradeDeadline) this.tradeDeadline = now + TRADE_MS;
         this.frozenLeft = null; this.lastChangeAt = now;
         this.broadcastSystemChat('▶️ La partie reprend !');
         break;
@@ -372,9 +438,10 @@ class Room {
     r.restoredAt = Date.now();
     r.restoredSeq = r.state.seq;
     r.touch();
+    if (r.state.trade) r.tradeDeadline = Date.now() + TRADE_MS;
     r.chat.push({ seat: null, name: null, text: '💾 Partie restaurée depuis la dernière sauvegarde.', ts: Date.now() });
     return r;
   }
 }
 
-module.exports = { Room, GRACE_MS, AUCTION_MS, TIMER_CHOICES, cleanPawn, clampName };
+module.exports = { Room, GRACE_MS, AUCTION_MS, TRADE_MS, LOBBY_GHOST_MS, RESTORE_HOLD_MS, TIMER_CHOICES, cleanPawn, clampName };

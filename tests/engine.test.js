@@ -527,3 +527,40 @@ test('genre : l\'historique s\'accorde (chez lui / chez elle)', () => {
   assert.match(landHome(0), /Fil est chez elle\./);
   assert.match(landHome(1), /Kage est chez lui\./);
 });
+
+// ── Audit du 12/11/2026 : fichiers importés vérifiés strictement ────────────
+test('plateau : un prix, une hypothèque ou un loyer mal écrit est refusé (audit du 12/11)', () => {
+  const copy = () => JSON.parse(JSON.stringify(BOARD));
+  assert.equal(E.validateBoard(copy()), null);                       // le plateau officiel passe
+  const bad = (edit, re) => { const b = copy(); edit(b); assert.match(E.validateBoard(b) || '', re); };
+  bad(b => { delete b[1].price; }, /prix/);
+  bad(b => { b[1].price = '60'; }, /prix/);                           // nombre écrit en texte
+  bad(b => { b[4].price = null; }, /prix/);                           // taxe
+  bad(b => { delete b[5].mortgage; }, /hypothèque/);                  // gare
+  bad(b => { b[1].rents[3] = '90'; }, /6 loyers/);
+  bad(b => { b[1].rents = [2, 10]; }, /6 loyers/);
+  bad(b => { b[5].rents = [25, 50]; }, /4 loyers/);
+  bad(b => { delete b[1].buildCost; }, /alerte/);
+  bad(b => { b[1].group = ''; }, /groupe/);
+  bad(b => { delete b[7].type; }, /type/);
+  bad(b => { b[1].price = -5; }, /prix/);
+  assert.throws(() => E.createGame({ board: (() => { const b = copy(); delete b[39].price; return b; })(), cards: {}, players: [{ name: 'A' }, { name: 'B' }] }), /prix/);
+});
+
+test('cartes : entrées invalides écartées, nombres en texte convertis (audit du 12/11)', () => {
+  // Les cartes officielles ressortent identiques (les sauvegardes en cours restent valides).
+  assert.deepEqual(E.normalizeCards(cartes), { chance: cartes.chance, community: cartes.community });
+  const n = E.normalizeCards({ chance: [null, 'x', card('gain', { amount: '50' }), card('move_by', { moveSteps: ' -3 ' }), card('lose', { amount: 'beaucoup' })], community: 'pas une liste' });
+  assert.equal(n.chance.length, 3);
+  assert.equal(n.chance[0].amount, 50);
+  assert.equal(n.chance[1].moveSteps, -3);
+  assert.equal(n.chance[2].amount, 0);
+  assert.deepEqual(n.community, []);
+  assert.deepEqual(E.normalizeCards(n), n);                           // stable si on la repasse
+  // En partie : l'argent reste un nombre, et une carte vide ne bloque plus rien.
+  let s = game(2, { cards: E.normalizeCards({ chance: [null, card('gain', { amount: '50' })], community: [] }) });
+  s = at(s, 0, 5);
+  s = act(s, 0, { type: 'roll' }, { dice: [1, 1] });                  // 5 → 7 (Chance)
+  assert.equal(s.players[0].money, 1550);
+  ok(s);
+});

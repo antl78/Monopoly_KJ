@@ -812,7 +812,7 @@ function defaultBoard() {
     {pos:7,name:'Chance',type:'chance',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
     {pos:8,name:'Rue de Courcelles',type:'property',group:'lblue',price:100,mortgage:50,rents:[6,30,90,270,400,550],buildCost:50,desc:''},
     {pos:9,name:'Avenue de la République',type:'property',group:'lblue',price:120,mortgage:60,rents:[8,40,100,300,450,600],buildCost:50,desc:''},
-    {pos:10,name:'Prison / Visite',type:'jail',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
+    {pos:10,name:'Gymnase',type:'jail',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
     {pos:11,name:'Boulevard de la Villette',type:'property',group:'pink',price:140,mortgage:70,rents:[10,50,150,450,625,750],buildCost:100,desc:''},
     {pos:12,name:'Compagnie Électrique',type:'utility',group:'none',price:150,mortgage:75,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
     {pos:13,name:'Avenue de Neuilly',type:'property',group:'pink',price:140,mortgage:70,rents:[10,50,150,450,625,750],buildCost:100,desc:''},
@@ -832,7 +832,7 @@ function defaultBoard() {
     {pos:27,name:'Avenue Foch',type:'property',group:'yellow',price:260,mortgage:130,rents:[22,110,330,800,975,1150],buildCost:150,desc:''},
     {pos:28,name:'Compagnie des Eaux',type:'utility',group:'none',price:150,mortgage:75,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
     {pos:29,name:'Rue La Boétie',type:'property',group:'yellow',price:280,mortgage:140,rents:[24,120,360,850,1025,1200],buildCost:150,desc:''},
-    {pos:30,name:'Allez en Prison',type:'goto_jail',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
+    {pos:30,name:'Ban du serveur',type:'goto_jail',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
     {pos:31,name:'Boulevard des Capucines',type:'property',group:'green',price:300,mortgage:150,rents:[26,130,390,900,1100,1275],buildCost:200,desc:''},
     {pos:32,name:'Avenue de Breteuil',type:'property',group:'green',price:300,mortgage:150,rents:[26,130,390,900,1100,1275],buildCost:200,desc:''},
     {pos:33,name:'Caisse de communauté',type:'community',group:'none',price:0,mortgage:0,rents:[0,0,0,0,0,0],buildCost:0,desc:''},
@@ -849,11 +849,11 @@ function defaultCards() {
   return {
     chance:[
       {id:1,deck:'chance',icon:'🏦',text:"La banque vous verse des dividendes.",flavor:'',effect:'gain',amount:50,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
-      {id:2,deck:'chance',icon:'🚔',text:"Allez directement en prison.",flavor:"Ne passez pas par la case Départ.",effect:'goto_jail',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
+      {id:2,deck:'chance',icon:'🚔',text:"Allez directement au gymnase.",flavor:"Ne passez pas par la case Départ.",effect:'goto_jail',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:3,deck:'chance',icon:'🎂',text:"C'est votre anniversaire ! Chaque joueur vous offre 10 M$.",flavor:'',effect:'birthday',amount:10,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:10},
       {id:4,deck:'chance',icon:'⚡',text:"Facture imprévue. Payez 50 M$.",flavor:'',effect:'lose',amount:50,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:5,deck:'chance',icon:'🚀',text:"Avancez de 3 cases.",flavor:'',effect:'move_by',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:3,collectAmount:0},
-      {id:6,deck:'chance',icon:'🔑',text:"Carte sortie de prison gratuite.",flavor:'',effect:'get_out',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
+      {id:6,deck:'chance',icon:'🔑',text:"Carte sortie du gymnase gratuite.",flavor:'',effect:'get_out',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:7,deck:'chance',icon:'🏆',text:"Vous remportez un concours. Recevez 100 M$.",flavor:'',effect:'gain',amount:100,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:8,deck:'chance',icon:'🔧',text:"Réparations : payez 25 M$ par alerte, 100 M$ par alerteprison.",flavor:'',effect:'repairs',amount:0,perHouse:25,perHotel:100,targetPos:0,moveSteps:0,collectAmount:0},
     ],
@@ -863,7 +863,7 @@ function defaultCards() {
       {id:11,deck:'community',icon:'📬',text:"Avancez jusqu'à la case Départ.",flavor:'',effect:'move_to',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:12,deck:'community',icon:'🎓',text:"Bourse d'études. Recevez 150 M$.",flavor:'',effect:'gain',amount:150,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:13,deck:'community',icon:'🤝',text:"Collecte. Versez 10 M$ à chaque joueur.",flavor:'',effect:'pay_all',amount:10,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
-      {id:14,deck:'community',icon:'🔑',text:"Carte sortie de prison gratuite.",flavor:'',effect:'get_out',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
+      {id:14,deck:'community',icon:'🔑',text:"Carte sortie du gymnase gratuite.",flavor:'',effect:'get_out',amount:0,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:15,deck:'community',icon:'🏛️',text:"Élection municipale. Recevez 75 M$.",flavor:'',effect:'gain',amount:75,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
       {id:16,deck:'community',icon:'🚔',text:"Amende routière. Payez 30 M$.",flavor:'',effect:'lose',amount:30,perHouse:0,perHotel:0,targetPos:0,moveSteps:0,collectAmount:0},
     ]
@@ -1185,6 +1185,7 @@ function showScreen(id){
 // arrivée en cours de route, resynchronisation).
 function enterGame(state){
   S = state;
+  UI.gen=(UI.gen||0)+1;   // arrête toute animation de l'état précédent (voir processQueue)
   UI.queue=[]; UI.processing=false; UI.inflight=false;
   UI.startedAt = UI.startedAt || performance.now();
   closeModal(true);
@@ -1746,6 +1747,10 @@ function endTurn(){ doAction({type:'end_turn'}); }
 function enqueue(u){ UI.queue.push(u); if(!UI.processing) processQueue(); }
 
 async function processQueue(){
+  // « Génération » de la file : enterGame() l'augmente quand l'état complet est
+  // rechargé (reconnexion, restauration). Une boucle encore en train d'attendre
+  // une animation s'arrête alors là, au lieu d'écraser le nouvel état par l'ancien.
+  const gen=UI.gen;
   UI.processing=true;
   renderConsoleBar();
   while(UI.queue.length){
@@ -1754,6 +1759,7 @@ async function processQueue(){
     const fast = UI.queue.length>1 || document.hidden;
     for(const ev of (u.events||[])){
       try{ await playEvent(ev, fast); }catch(e){ console.error(e); }
+      if(gen!==UI.gen){ try{ positionAllPawnTokens(); }catch(e){} return; }
     }
     S=u.state;
     S.players.forEach(p=>UI.pos[p.id]=p.pos);
@@ -1785,7 +1791,8 @@ async function playEvent(ev, fast){
       break;
     }
     case 'card': sfx('card'); await showCardEvent(ev, fast); break;
-    case 'turn': UI.jailLater=null; if(MODE.online && ev.player===NET.seat) sfx('myturn'); break;
+    // Début de tour : en ligne, seul le joueur concerné l'entend ; en local, à chaque tour.
+    case 'turn': UI.jailLater=null; if(!MODE.online || ev.player===NET.seat) playTurnSound(); break;
     case 'auction': sfx('gavel'); break;
     case 'trade': if(isMe(ev.to)) sfx('notify'); break;
     case 'bankrupt': sfx('bankrupt'); break;
@@ -3040,7 +3047,11 @@ function handleNet(m){
       NET.code=m.code; NET.seat=m.seat; NET.token=m.token;
       sessionSet({code:m.code, seat:m.seat, token:m.token, url:NET.url, at:Date.now()});
       rememberSave(m.code, {code:m.code, seat:m.seat, token:m.token, url:NET.url});
-      if(m.ephemeralSaves && m.host) console.warn('Le serveur n\'a pas de SNAPSHOT_SECRET : les sauvegardes ne survivront pas à un redémarrage.');
+      if(m.ephemeralSaves && m.host){
+        console.warn('Le serveur n\'a pas de SNAPSHOT_SECRET : les sauvegardes ne survivront pas à un redémarrage.');
+        // En ligne (https), l'hôte doit le voir : c'est un réglage Render oublié.
+        if(location.protocol==='https:') setTimeout(()=>toast('⚠️ Serveur sans SNAPSHOT_SECRET : si Render redémarre, la partie sera perdue. À régler dans les variables d\'environnement Render.'), 1200);
+      }
       history.replaceState(null,'',location.pathname+'?salon='+m.code);
       break;
 
@@ -3059,7 +3070,10 @@ function handleNet(m){
     case 'game':
       MODE.online=true;
       NET.board=m.board; NET.cards=m.cards; NET.pawns=m.pawns||[];
-      store('mkj.data.'+m.code, {board:m.board, cards:m.cards, pawns:m.pawns||null});
+      // Plateau + cartes + pions : gardés pour pouvoir restaurer la partie si le
+      // serveur redémarre. Inutile une fois la partie terminée.
+      if(m.state && m.state.phase==='ended') store('mkj.data.'+m.code);
+      else storeGameData(m.code, {board:m.board, cards:m.cards, pawns:m.pawns||null});
       NET.meta=m.meta; NET.metaAt=Date.now();
       UI.inflight=false;
       document.getElementById('chatArea').innerHTML='';
@@ -3083,6 +3097,7 @@ function handleNet(m){
     case 'snapshot':
       rememberSave(m.code, {blob:m.blob, v:m.v, savedAt:Date.now(), ended:!!m.ended,
         names:S?S.players.map(p=>p.name):undefined});
+      if(m.ended) store('mkj.data.'+m.code);   // partie finie : on libère la place
       break;
 
     case 'chat': addChatMsg(m.msg); break;
@@ -3184,6 +3199,30 @@ function rememberSave(code, patch){
   keys.slice(12).forEach(k=>{ delete all[k]; store('mkj.data.'+k); });
   store('mkj.saves', all);
 }
+// Données lourdes d'une partie (plateau, cartes, pions en image). Le navigateur
+// limite la place : on jette celles des parties terminées ou oubliées, et si
+// l'écriture échoue quand même, on prévient (une seule fois) au lieu de se taire.
+function pruneGameData(keepCode){
+  const all=load('mkj.saves')||{};
+  try{
+    Object.keys(localStorage).filter(k=>k.startsWith('mkj.data.')).forEach(k=>{
+      const code=k.slice(9);
+      if(code!==keepCode && (!all[code] || all[code].ended)) localStorage.removeItem(k);
+    });
+  }catch(e){}
+}
+function storeGameData(code, data){
+  if(store('mkj.data.'+code, data)) return true;
+  pruneGameData(code);
+  if(store('mkj.data.'+code, data)) return true;
+  // Toujours pas de place : on jette aussi les données des autres parties, de la plus ancienne à la plus récente.
+  const all=load('mkj.saves')||{};
+  const others=Object.keys(all).filter(c=>c!==code).sort((a,b)=>(all[a].savedAt||0)-(all[b].savedAt||0));
+  for(const c of others){ store('mkj.data.'+c); if(store('mkj.data.'+code, data)) return true; }
+  if(!UI.quotaWarned){ UI.quotaWarned=true; toast('⚠️ Stockage du navigateur plein : si le serveur redémarre, cet appareil ne pourra pas restaurer la partie.'); }
+  return false;
+}
+pruneGameData();   // ménage au chargement de la page
 function forgetSave(code){
   const all=load('mkj.saves')||{}; delete all[code]; store('mkj.saves', all); store('mkj.data.'+code);
   renderSaveList();
@@ -3228,7 +3267,7 @@ function downloadSave(){
 document.getElementById('saveFileInput').addEventListener('change', function(){
   readJsonFile(this, f=>{
     if(!f || f.kind!=='mkj-save' || !f.blob || !f.token){ toast("Ce fichier n'est pas une sauvegarde Monopoly KJ."); return; }
-    store('mkj.data.'+f.code, {board:f.board, cards:f.cards, pawns:f.pawns||null});
+    storeGameData(f.code, {board:f.board, cards:f.cards, pawns:f.pawns||null});
     rememberSave(f.code, {code:f.code, seat:f.seat, token:f.token, url:f.url, blob:f.blob, v:f.v, savedAt:f.savedAt||Date.now(), names:f.names, ended:false});
     resumeSaved(f.code);
   });
@@ -3416,11 +3455,22 @@ function jingleAudio(src){
 }
 // Précharge les jingles du plateau (appelé à la construction du plateau).
 function preloadCellSounds(board){
+  jingleAudio(TURN_SOUND);
   (board||[]).forEach(c=>{ const src=c&&soundSrc(c.sound); if(src) jingleAudio(src); });
 }
 function stopJingle(){
   clearTimeout(JINGLE.timer); JINGLE.timer=null;
   if(JINGLE.cur){ try{ JINGLE.cur.pause(); JINGLE.cur.currentTime=0; }catch(e){} JINGLE.cur=null; }
+}
+// Son de début de tour (fichier sons/iiih.mp3). S'il manque ou ne se lit pas, bip synthétisé.
+const TURN_SOUND = 'sons/iiih.mp3', TURN_VOLUME = 0.7;
+function playTurnSound(){
+  if(!UI.sound) return;
+  const a=jingleAudio(TURN_SOUND);
+  if(a.error){ sfx('myturn'); return; }
+  a.volume=TURN_VOLUME;
+  try{ a.currentTime=0; }catch(e){}
+  const pr=a.play(); if(pr && pr.catch) pr.catch(()=>sfx('myturn'));
 }
 function playCellSound(pos){
   if(!UI.sound || !S || !S.board || !S.board[pos]) return;

@@ -26,6 +26,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.resolve(process.env.GAME_ROOT || path.join(__dirname, '..'));
 const MAX_MSG = 3 * 1024 * 1024;          // un plateau perso avec images peut peser lourd
 const PROTOCOL = 1;
+const MAX_ROOMS = 200;                    // garde-fous : bien au-delà d'un usage normal
+const MAX_CLIENTS = 500;
 
 // ── Fichiers servis (liste blanche : les éditeurs restent hors du serveur) ──
 const STATIC = {
@@ -47,11 +49,17 @@ function official() {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
   const headers = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+  // Une adresse mal formée (« // », envoyée par les robots qui scannent Internet)
+  // fait lever une exception à new URL : on répond 400 au lieu de planter.
+  let url;
+  try { url = new URL(req.url, 'http://x'); }
+  catch (e) { res.writeHead(400, Object.assign(headers, { 'Content-Type': 'text/plain; charset=utf-8' })); res.end('Requête invalide'); return; }
   if (url.pathname === '/health') {
     res.writeHead(200, Object.assign(headers, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }));
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptime: Math.round(process.uptime()) }));
+    // saves : « durable » si SNAPSHOT_SECRET est réglé, « ephemeral » sinon (les
+    // sauvegardes ne survivraient pas à un redémarrage du serveur).
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptime: Math.round(process.uptime()), saves: snap.isEphemeral() ? 'ephemeral' : 'durable' }));
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, headers); res.end(); return; }
@@ -73,7 +81,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, maxPayload: MAX_MSG });
+// Compression des messages de plus de 1 Ko : une mise à jour de partie (~23 Ko
+// de JSON) est divisée par 5 à 8 sur le réseau, sans rien changer au protocole.
+const wss = new WebSocketServer({ server, maxPayload: MAX_MSG, perMessageDeflate: { threshold: 1024 } });
+wss.on('error', e => console.error('wss', e && e.message));
 
 function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 function err(ws, message, extra) { send(ws, Object.assign({ type: 'error', message }, extra || {})); }
@@ -128,6 +139,7 @@ function handle(ws, msg) {
 
     case 'create_room': {
       if (room) return err(ws, 'Vous êtes déjà dans un salon.');
+      if (rooms.size >= MAX_ROOMS) return err(ws, 'Le serveur est plein pour le moment. Réessayez dans quelques minutes.');
       const code = newCode();
       const r = new Room(code, hooks);
       rooms.set(code, r);
@@ -171,7 +183,9 @@ function handle(ws, msg) {
       if (!r) return send(ws, { type: 'resume_failed', code: msg.code, reason: 'unknown_room' });
       const s = r.seatByToken(msg.token);
       if (s < 0) return send(ws, { type: 'resume_failed', code: msg.code, reason: 'unknown_seat' });
-      if (room && room !== r) room.detach(ws);
+      // Une connexion ne tient qu'UNE place : elle lâche l'ancienne (autre salon,
+      // ou autre place du même salon) avant de prendre celle-ci.
+      if (room && (room !== r || seat !== s)) { room.detach(ws); ws.room = null; ws.seat = null; }
       r.attach(s, ws);
       send(ws, joinedMsg(r, s, msg.token));
       sendRoomState(ws, r);
@@ -199,6 +213,7 @@ function handle(ws, msg) {
         existing.seats.forEach((s, i) => { if (s.ws && nr.seats[i]) nr.attach(i, s.ws); });
         nr.broadcast(nr.fullGameMsg());
       } else {
+        if (rooms.size >= MAX_ROOMS) return err(ws, 'Le serveur est plein pour le moment. Réessayez dans quelques minutes.');
         rooms.set(p.code, Room.fromSnapshot(p, board, cards, pawns, hooks));
       }
       log(`Salon ${p.code} restauré (coup ${p.state.seq})`);
@@ -246,7 +261,7 @@ function handle(ws, msg) {
     }
     case 'kick_lobby':
       if (!isHost || room.phase !== 'lobby') return;
-      if (msg.seat === seat || !room.seats[msg.seat]) return;
+      if (!Number.isInteger(msg.seat) || msg.seat === seat || !room.seats[msg.seat]) return;
       { const w = room.seats[msg.seat].ws; room.removeLobbySeat(msg.seat); if (w) { w.room = null; w.seat = null; send(w, { type: 'kicked' }); } }
       room.broadcastLobby();
       return;
@@ -288,6 +303,11 @@ function handle(ws, msg) {
 
 wss.on('connection', ws => {
   ws.isAlive = true;
+  // INDISPENSABLE : sans écouteur, une erreur de connexion (message de plus de
+  // 3 Mo, trame invalide) arrête tout le serveur. Ici la bibliothèque ferme
+  // simplement cette connexion, et le joueur est marqué déconnecté par 'close'.
+  ws.on('error', () => {});
+  if (wss.clients.size > MAX_CLIENTS) { ws.close(1013, 'Serveur complet'); return; }
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
     ws.isAlive = true;
@@ -319,13 +339,18 @@ const clock = setInterval(() => {
     const idle = r.emptySince ? now - r.emptySince : 0;
     const limit = r.phase === 'lobby' ? 10 * 60000 : r.phase === 'ended' ? 15 * 60000 : 60 * 60000;
     const neverJoined = !r.emptySince && !r.seats.some(s => s.connected) && now - r.createdAt > 10 * 60000;
-    if ((r.emptySince && idle > limit) || neverJoined) { rooms.delete(code); log(`Salon ${code} fermé (vide)`); }
+    const noSeats = r.phase === 'lobby' && !r.seats.length;
+    if ((r.emptySince && idle > limit) || neverJoined || noSeats) { rooms.delete(code); log(`Salon ${code} fermé (vide)`); }
   }
 }, 1000);
 
 function log(m) { if (!process.env.QUIET) console.log(new Date().toISOString().slice(11, 19), m); }
 
 if (require.main === module) {
+  // Dernier filet : une erreur imprévue est journalisée, mais les salons en
+  // cours ne sont pas perdus pour autant.
+  process.on('uncaughtException', e => console.error('Erreur non rattrapée :', e));
+  process.on('unhandledRejection', e => console.error('Promesse rejetée :', e));
   server.listen(PORT, () => {
     console.log(`✅ Monopoly KJ sur http://localhost:${PORT}  (jeu servi depuis ${ROOT})`);
     if (snap.isEphemeral()) console.warn('⚠️  SNAPSHOT_SECRET absent : les sauvegardes ne survivront pas à un redémarrage du serveur. Ajoutez cette variable dans les réglages Render.');

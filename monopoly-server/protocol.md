@@ -106,3 +106,18 @@ Le serveur ne contient aucune règle : il transmet les actions au moteur partag�
 - **Stockage côté client.** Le navigateur la garde dans `localStorage`. Le Menu permet de la télécharger en fichier.
 - **Restauration.** Pour `restore`, le client renvoie le plateau, les cartes et les pions : le serveur vérifie qu'ils correspondent aux empreintes.
 - **Deux restaurations simultanées.** C'est la plus récente qui gagne, tant que personne n'a rejoué.
+
+## Garde-fous ajoutés le 12/11/2026 (audit)
+
+Aucun message n'a changé ; seuls des délais et des refus se sont ajoutés.
+
+- **Échange sans réponse** : retiré par le serveur 90 s après la proposition (`TRADE_MS`), comme un refus automatique (`update` avec `auto: true`), plus un message système dans le chat.
+- **Présence** (`presence`) : ne relance plus le minuteur de décision ni les 15 s d'enchère. Une action jouée par le joueur lui-même retire son mode absent.
+- **Retour d'un joueur** (`resume`, reprise de place) : `auto`, `waitForever` et `claimable` repassent à `false`.
+- **Salon d'attente** : une place déconnectée depuis 2 min (`LOBBY_GHOST_MS`) est retirée ; les autres reçoivent un `lobby` renuméroté (champ `you`).
+- **Restauration** : pendant 12 s (`RESTORE_HOLD_MS`), ou jusqu'au retour de tous les joueurs, les `act` sont refusés (« Partie restaurée : on attend… ») ; une sauvegarde plus récente envoyée dans cet intervalle remplace l'état.
+- **Une connexion = une place** : un `resume` vers une autre place détache d'abord la connexion de la précédente.
+- **Limites** : 200 salons, 500 connexions ; au-delà, `error` (« Le serveur est plein… ») ou fermeture 1013.
+- **`/health`** : champ `saves` = `durable` (clé `SNAPSHOT_SECRET` réglée) ou `ephemeral`.
+- **Compression** : `permessage-deflate` pour les messages de plus de 1 Ko (négociée automatiquement par les navigateurs).
+- **Fichiers importés** : `validateBoard` vérifie les types (prix, hypothèque, loyers, groupe) ; `normalizeCards` écarte les entrées invalides et convertit les nombres écrits en texte.

@@ -252,17 +252,47 @@
   }
 
   // ── Création d'une partie ───────────────────────────────────────────────
+  // Les cartes viennent d'un fichier (parfois retouché à la main) : on écarte
+  // les entrées qui ne sont pas des cartes, et un nombre écrit entre guillemets
+  // ("50") redevient un vrai nombre — sinon « argent + "50" » donnerait du texte.
+  // Une carte déjà correcte ressort identique (même contenu, même ordre des champs).
+  const CARD_NUMBERS = ['amount', 'perHouse', 'perHotel', 'targetPos', 'moveSteps', 'collectAmount'];
+  function cleanCard(card) {
+    const c = Object.assign({}, card);
+    for (const k of CARD_NUMBERS) {
+      if (typeof c[k] === 'string') { const n = Number(c[k].trim()); c[k] = c[k].trim() !== '' && Number.isFinite(n) ? n : 0; }
+      else if (typeof c[k] === 'number' && !Number.isFinite(c[k])) c[k] = 0;
+    }
+    if (typeof c.text !== 'string') c.text = c.text == null ? '' : String(c.text);
+    return c;
+  }
   function normalizeCards(cards) {
     const c = cards || {};
-    return { chance: Array.isArray(c.chance) ? c.chance : [], community: Array.isArray(c.community) ? c.community : [] };
+    const deck = d => (Array.isArray(d) ? d : []).filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(cleanCard);
+    return { chance: deck(c.chance), community: deck(c.community) };
   }
 
+  // Vérification STRICTE du plateau : tout ce que les règles lisent doit être
+  // du bon type. Un prix manquant ou écrit en texte transformerait l'argent
+  // d'un joueur en « NaN » en pleine partie ; mieux vaut refuser le fichier.
   function validateBoard(board) {
     if (!Array.isArray(board) || board.length !== 40) return 'Le plateau doit contenir exactement 40 cases.';
+    const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
     for (let i = 0; i < 40; i++) {
       const c = board[i];
-      if (!c || c.pos !== i) return `Case ${i} manquante ou mal numérotée.`;
-      if (!Array.isArray(c.rents)) return `Case ${i} : loyers manquants.`;
+      if (!c || typeof c !== 'object' || c.pos !== i) return `Case ${i} manquante ou mal numérotée.`;
+      if (typeof c.name !== 'string') return `Case ${i} : nom manquant.`;
+      if (typeof c.type !== 'string' || !c.type) return `Case ${i} (${c.name}) : type manquant.`;
+      if (!Array.isArray(c.rents)) return `Case ${i} (${c.name}) : loyers manquants.`;
+      const buyable = BUYABLE.includes(c.type);
+      if ((buyable || c.type === 'tax') && !num(c.price)) return `Case ${i} (${c.name}) : le prix doit être un nombre.`;
+      if (buyable && !num(c.mortgage)) return `Case ${i} (${c.name}) : la valeur d'hypothèque doit être un nombre.`;
+      if (c.type === 'property') {
+        if (typeof c.group !== 'string' || !c.group) return `Case ${i} (${c.name}) : groupe de couleur manquant.`;
+        if (!num(c.buildCost)) return `Case ${i} (${c.name}) : le prix d'une alerte doit être un nombre.`;
+        if (c.rents.length < 6 || !c.rents.slice(0, 6).every(num)) return `Case ${i} (${c.name}) : il faut 6 loyers, tous en nombres.`;
+      }
+      if (c.type === 'station' && (c.rents.length < 4 || !c.rents.slice(0, 4).every(num))) return `Case ${i} (${c.name}) : il faut 4 loyers, tous en nombres.`;
     }
     return null;
   }

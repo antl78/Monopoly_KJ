@@ -8,8 +8,10 @@
     "start": "node server.js",
     "test": "cd .. && node --test \"tests/*.test.js\""
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.1"
   }
 }
